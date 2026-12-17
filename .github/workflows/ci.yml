@@ -1,0 +1,32 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Validate workflow and run tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check the n8n workflow file is valid and wired up
+        run: |
+          node -e '
+            const wf = require("./solar-enquiry-triage.json");
+            const names = new Set(wf.nodes.map(n => n.name));
+            for (const [from, out] of Object.entries(wf.connections))
+              for (const branch of out.main) for (const link of branch)
+                if (!names.has(from) || !names.has(link.node)) throw new Error(`Broken link ${from} -> ${link.node}`);
+            console.log(`OK: ${wf.nodes.length} nodes, all connections resolve`);
+          '
+      - name: Unit tests
+        run: node src/test.js
